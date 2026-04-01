@@ -1,10 +1,11 @@
 // DClock.js
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Audio } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import { ClockStylesON } from './styles';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function DClock({ route, navigation }) {
   const { offset, mode, showParticipants } = route.params;
@@ -94,25 +95,23 @@ export default function DClock({ route, navigation }) {
   };
 
   useEffect(() => {
-    if (!showParticipants) return;
+  if (!showParticipants) return;
 
-    const fetchData = async () => {
-      const fileUri = `${FileSystem.documentDirectory}content.json`;
-      try {
-        const fileInfo = await FileSystem.getInfoAsync(fileUri);
-        if (!fileInfo.exists)
-          throw new Error('File content.json does not exist.');
+  const fetchData = async () => {
+    try {
+      const participantsString = await AsyncStorage.getItem('PARTICIPANTS');
+      const participantsData = participantsString
+        ? JSON.parse(participantsString)
+        : [];
 
-        const fileContent = await FileSystem.readAsStringAsync(fileUri);
-        const jsonData = JSON.parse(fileContent);
-        setParticipants(jsonData.PARTICIPANTS || []);
-      } catch (error) {
-        console.error('Error fetching data:', error);
-      }
-    };
+      setParticipants(participantsData);
+    } catch (error) {
+      console.error('Error fetching participants from AsyncStorage:', error);
+    }
+  };
 
-    fetchData();
-  }, [showParticipants]);
+  fetchData();
+}, [showParticipants]);
 
   const convertSecondsToTime = (seconds) => {
     const hours = Math.floor(seconds / 3600);

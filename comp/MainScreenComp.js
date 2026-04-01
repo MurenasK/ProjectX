@@ -26,28 +26,32 @@ export default function MainScreenComp({ navigation /*, route*/ }) {
   const groupTops = [useRef({}), useRef({}), useRef({}), useRef({})];
 
   const splitParticipantsByCount = (list) => {
-    const classGroups = {};
+  const classGroups = {};
 
-    list.forEach((p) => {
-      if (!classGroups[p.CLASS]) classGroups[p.CLASS] = [];
-      classGroups[p.CLASS].push(p);
-    });
+  list.forEach((p) => {
+    if (!classGroups[p.CLASS]) classGroups[p.CLASS] = [];
+    classGroups[p.CLASS].push(p);
+  });
 
-    const sortedClasses = Object.entries(classGroups).sort(
-      (a, b) => b[1].length - a[1].length
-    );
+  Object.keys(classGroups).forEach((className) => {
+    classGroups[className].sort((a, b) => a.START - b.START);
+  });
 
-    const buckets = [[], [], [], []];
-    const bucketCounts = [0, 0, 0, 0];
+  const sortedClasses = Object.entries(classGroups).sort(
+    (a, b) => b[1].length - a[1].length
+  );
 
-    sortedClasses.forEach(([className, members]) => {
-      const targetIndex = bucketCounts.indexOf(Math.min(...bucketCounts));
-      buckets[targetIndex].push({ className, members });
-      bucketCounts[targetIndex] += members.length;
-    });
+  const buckets = [[], [], [], []];
+  const bucketCounts = [0, 0, 0, 0];
 
-    return buckets;
-  };
+  sortedClasses.forEach(([className, members]) => {
+    const targetIndex = bucketCounts.indexOf(Math.min(...bucketCounts));
+    buckets[targetIndex].push({ className, members });
+    bucketCounts[targetIndex] += members.length;
+  });
+
+  return buckets;
+};
 
   useEffect(() => {
     const fetchData = async () => {
@@ -72,7 +76,7 @@ export default function MainScreenComp({ navigation /*, route*/ }) {
 
     const pauseDuration = 5000;
     const scrollStep = 30;
-    const scrollDelay = 700;
+    const scrollDelay = 400;
     const timers = [];
 
     scrollRefs.forEach((ref, index) => {

@@ -314,7 +314,9 @@ export const MainStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#e8f5e9',
-    padding: 5,
+    paddingTop: 60,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
   },
   participantLeft: {
     flex: 3,
@@ -502,6 +504,24 @@ export const MainStyles = StyleSheet.create({
   confirmButtonText: {
     color: '#ffffff',
     fontSize: 16,
+  },
+  rotatedScreenOuter: {
+    flex: 1,
+    backgroundColor: '#e8f5e9',
+    overflow: 'hidden',
+  },
+
+  rotatedScreenInner: {
+    position: 'absolute',
+    transform: [{ rotate: '90deg' }],
+    backgroundColor: '#e8f5e9',
+  },
+
+  rotatedCloseButton: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
+    zIndex: 10,
   },
 });
 

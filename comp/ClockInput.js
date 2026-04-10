@@ -16,6 +16,7 @@ export default function ClockInput({ navigation }) {
       navigation.navigate('Clock', { offset, mode, showParticipants });
     } catch (error) {
       console.error("Something ain't right", error);
+      console.log('Offset value:', offsetMinutes);
     }
   };
 

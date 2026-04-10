@@ -8,14 +8,14 @@ import {
   ActivityIndicator,
   FlatList,
   Animated,
-  Dimensions,
 } from 'react-native';
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Ionicons } from '@expo/vector-icons';
 import { MainStyles } from './styles';
 import { getCurrentTimestamp } from '../utils/utils.js';
+import * as Application from 'expo-application';
+
 
 // simple debounce
 function debounce(func, delay) {
@@ -38,17 +38,6 @@ export default function MainScreen({ route, navigation }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
-  const { width, height } = Dimensions.get('window');
-
-  const rotatedWrapperStyle = {
-    width: height,
-    height: width,
-    transform: [{ rotate: '90deg' }],
-    position: 'absolute',
-    top: (height - width) / 2,
-    left: (width - height) / 2,
-    backgroundColor: '#fff',
-  };
   
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -61,8 +50,7 @@ export default function MainScreen({ route, navigation }) {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
 
-  // ---- Upload control refs ----
-  const lastUploadTsRef = useRef(null); // Date or null (last successful upload moment)
+  const lastUploadTsRef = useRef(new Date(0));
   const lastUploadedMinuteRef = useRef(null); // "HH:MM" (prevents duplicate minute send)
 
   // Keep latest values for interval callbacks
@@ -71,6 +59,8 @@ export default function MainScreen({ route, navigation }) {
   const wwwIdRef = useRef('');
   const dayRef = useRef('');
   const offsetRef = useRef(offset);
+  const uploadFnRef = useRef(null);
+  const deviceIdRef = useRef('')
 
   useEffect(() => {
     participantsRef.current = participants;
@@ -99,6 +89,8 @@ export default function MainScreen({ route, navigation }) {
         const storedDay = await AsyncStorage.getItem('DAY');
         wwwIdRef.current = storedWwwId || '';
         dayRef.current = storedDay || '';
+        const deviceId = await Application.getAndroidId() ?? 'unknown';
+        deviceIdRef.current = deviceId;
 
         const fileUri = `${FileSystem.documentDirectory}content.json`;
         const fileInfo = await FileSystem.getInfoAsync(fileUri);
@@ -186,14 +178,11 @@ export default function MainScreen({ route, navigation }) {
     const grid = all.filter((p) => isSameMinute(Number(p.START), now));
 
     // 2) DELTA: use LAST_CHANGED (real edits), NOT LAST_MODIFIED (which we'll overwrite on send)
-    const lastTs = lastUploadTsRef.current;
-    const delta = lastTs
-      ? all.filter((p) => {
-          if (!p.LAST_CHANGED) return false;
-          const t = new Date(p.LAST_CHANGED).getTime();
-          return Number.isFinite(t) && t > lastTs.getTime();
-        })
-      : [];
+    const delta = all.filter((p) => {
+      if (!p.LAST_CHANGED) return false;
+      const t = new Date(p.LAST_CHANGED).getTime();
+      return Number.isFinite(t) && t > lastUploadTsRef.current.getTime();
+    });
 
     // UNION by NUMBER
     const map = new Map();
@@ -212,15 +201,20 @@ export default function MainScreen({ route, navigation }) {
       LAST_MODIFIED: sentAt,
     }));
 
+
+
     try {
       const response = await fetch(
-        `https://dbsportas.lt/ajaxvarz.php?action=su&varz=${wwwId}&diena=${day}&raktas=${key}`,
+        `https://dbsportas.lt/ajaxvarz.php?action=su&varz=${wwwId}&diena=${day}&raktas=${key}&tablet=${deviceIdRef.current}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(toSendStamped), // ✅ send array only
         }
       );
+
+      const responseText = await response.text();
+      console.log('Server response:', responseText);
 
       if (!response.ok) throw new Error(`Server error: ${response.status}`);
 
@@ -245,10 +239,12 @@ export default function MainScreen({ route, navigation }) {
     }
   };
 
+  uploadFnRef.current = uploadModifiedParticipants; 
+
   // ----- Upload interval (once per minute, set up once) -----
   useEffect(() => {
     const id = setInterval(() => {
-      uploadModifiedParticipants();
+      uploadFnRef.current();
     }, 60 * 1000);
 
     return () => clearInterval(id);
@@ -463,75 +459,61 @@ export default function MainScreen({ route, navigation }) {
   }
 
   return (
-    <View style={MainStyles.rotatedScreenOuter}>
-      <View
-        style={[
-          MainStyles.rotatedScreenInner,
-          {
-            width: height,
-            height: width,
-            top: (height - width) / 2,
-            left: (width - height) / 2,
-          },
-        ]}
+    <View style={MainStyles.container}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={MainStyles.closeButton}
       >
-        <View style={MainStyles.container}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={MainStyles.rotatedCloseButton}
-          >
-            <Ionicons name="close" size={32} color="black" />
-          </TouchableOpacity>
+        <Ionicons name="close" size={32} color="black" />
+      </TouchableOpacity>
 
-          {isSearchVisible && (
-            <View style={MainStyles.searchBox}>
-              <TextInput
-                style={MainStyles.searchInput}
-                placeholder="Ieškokite pagal vardą ar pavardę"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-              <TouchableOpacity
-                style={MainStyles.navButton}
-                onPress={() => navigateToMatch('prev')}
-              >
-                <Ionicons name="arrow-up" size={10} color="white" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={MainStyles.navButton}
-                onPress={() => navigateToMatch('next')}
-              >
-                <Ionicons name="arrow-down" size={10} color="white" />
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <FlatList
-            ref={flatListRef}
-            data={visibleParticipants}
-            extraData={currentMinuteKey}
-            keyExtractor={(item) => item.NUMBER.toString()}
-            contentContainerStyle={MainStyles.scrollContainer}
-            getItemLayout={(_, index) => ({ length: 150, offset: 150 * index, index })}
-            renderItem={renderItem}
+      {isSearchVisible && (
+        <View style={MainStyles.searchBox}>
+          <TextInput
+            style={MainStyles.searchInput}
+            placeholder="Ieškokite pagal vardą ar pavardę"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
           />
-
-          <View style={MainStyles.floatingButtonContainer}>
-            <Animated.View style={[MainStyles.extraButtonsContainer, { opacity: fadeAnim }]}>
-              <TouchableOpacity style={MainStyles.extraButton} onPress={toggleSearchBox}>
-                <Ionicons name="search-outline" size={24} color="white" />
-              </TouchableOpacity>
-            </Animated.View>
-
-            <TouchableOpacity style={MainStyles.floatingButton} onPress={toggleExpand}>
-              <Ionicons
-                name={isExpanded ? 'remove-outline' : 'ellipsis-horizontal-outline'}
-                size={32}
-                color="white"
-              />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={MainStyles.navButton}
+            onPress={() => navigateToMatch('prev')}
+          >
+            <Ionicons name="arrow-up" size={10} color="white" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={MainStyles.navButton}
+            onPress={() => navigateToMatch('next')}
+          >
+            <Ionicons name="arrow-down" size={10} color="white" />
+          </TouchableOpacity>
         </View>
+      )}
+
+      <FlatList
+        ref={flatListRef}
+        data={visibleParticipants}
+        extraData={currentMinuteKey}
+        keyExtractor={(item) => item.NUMBER.toString()}
+        contentContainerStyle={MainStyles.scrollContainer}
+        getItemLayout={(_, index) => ({ length: 165, offset: 165 * index, index })}
+        renderItem={renderItem}
+      />
+
+      <View style={MainStyles.floatingButtonContainer}>
+        <Animated.View style={[MainStyles.extraButtonsContainer, { opacity: fadeAnim }]}>
+          <TouchableOpacity style={MainStyles.extraButton} onPress={toggleSearchBox}>
+            <Ionicons name="search-outline" size={24} color="white" />
+          </TouchableOpacity>
+        </Animated.View>
+
+        <TouchableOpacity style={MainStyles.floatingButton} onPress={toggleExpand}>
+          <Ionicons
+            name={isExpanded ? 'remove-outline' : 'ellipsis-horizontal-outline'}
+            size={32}
+            color="white"
+          />
+        </TouchableOpacity>
       </View>
     </View>
   );

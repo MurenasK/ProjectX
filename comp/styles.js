@@ -329,7 +329,7 @@ export const MainStyles = StyleSheet.create({
   },
   cardInput: {
     width: '100%',
-    fontSize: 25,
+    fontSize: 20,
     padding: 8,
     height: 50,
     borderColor: '#616161',
@@ -505,21 +505,9 @@ export const MainStyles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
   },
-  rotatedScreenOuter: {
-    flex: 1,
-    backgroundColor: '#e8f5e9',
-    overflow: 'hidden',
-  },
-
-  rotatedScreenInner: {
+    closeButton: {
     position: 'absolute',
-    transform: [{ rotate: '90deg' }],
-    backgroundColor: '#e8f5e9',
-  },
-
-  rotatedCloseButton: {
-    position: 'absolute',
-    top: 20,
+    top: 10,
     right: 20,
     zIndex: 10,
   },

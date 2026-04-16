@@ -215,6 +215,7 @@ export default function MainScreen({ route, navigation }) {
 
       const responseText = await response.text();
       console.log('Server response:', responseText);
+      console.log('Tablet ID:', deviceIdRef.current);
 
       if (!response.ok) throw new Error(`Server error: ${response.status}`);
 

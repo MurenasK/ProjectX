@@ -3,7 +3,8 @@
     "name": "DBStartas",
     "slug": "DBStartas",
     "version": "1.0.0",
-    "orientation": "landscape",
+    "plugins": [
+    ["expo-screen-orientation", { "initialOrientation": "DEFAULT" }]],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,

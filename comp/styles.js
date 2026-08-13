@@ -46,6 +46,15 @@ export const StartStyles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '600',
   },
+  infoText: {
+    position: 'absolute',
+    bottom: 20,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontSize: 14,
+    color: '#777',
+  },
 });
 
 // Clock screen (big digital watch + participants)

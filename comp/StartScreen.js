@@ -13,6 +13,9 @@ export default function StartScreen({ navigation }) {
       <TouchableOpacity style={StartStyles.button} onPress={handlePressDB}>
         <Text style={StartStyles.buttonText}>Duomenų įvestis</Text>
       </TouchableOpacity>
+      <Text style={StartStyles.infoText}>
+        Programos Versija: 1.0.0 {'\n'}
+      </Text>
     </View>
   );
 }

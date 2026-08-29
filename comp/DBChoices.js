@@ -107,9 +107,9 @@ export default function DBChoices({ navigation }) {
         <Text style={styles.text}>Starto Laikrodis</Text>
       </Pressable>
 
-      <Pressable style={styles.button} onPress={handlePassData}>
+      {/* <Pressable style={styles.button} onPress={handlePassData}>
         <Text style={styles.text}>Išsiųsti duomenis</Text>
-      </Pressable>
+      </Pressable> */}
     </View>
   );
 }
